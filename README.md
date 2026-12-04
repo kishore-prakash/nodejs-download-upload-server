@@ -33,15 +33,56 @@ node server.js 4200
 e.g http://localhost:3000
 ```
 
-## 2. Running in docker
+## 2. Running with PM2
 
-### 2.1 Build docker image
+[PM2](https://pm2.keymetrics.io/) keeps the server running in the background, restarts it if it crashes, and can start it again after a reboot.
+
+### 2.1 Install PM2
+```
+npm install -g pm2
+```
+
+### 2.2 Start server
+Uses `ecosystem.config.js` (app name `fileserver`, port 3000):
+```
+pm2 start ecosystem.config.js
+```
+
+To use another port, change `args` in `ecosystem.config.js`, or start without the config file:
+```
+pm2 start server.js --name fileserver -- 4200
+```
+
+### 2.3 Manage server
+```
+pm2 status
+pm2 logs fileserver
+pm2 restart fileserver
+pm2 stop fileserver
+pm2 delete fileserver
+```
+
+### 2.4 Start automatically after reboot (optional)
+```
+pm2 startup
+pm2 save
+```
+`pm2 startup` prints a command to run (it may need `sudo`); run it, then `pm2 save`.
+
+### 2.5 Open in browser, show download/upload UI
+```
+e.g http://localhost:3000
+```
+
+## 3. Running in docker
+
+### 3.1 Build docker image
 
 ```
 docker build -t fileserver:2.0 .
 ```
 
-### 2.2 Run by docker container
+### 3.2 Run by docker container
 
 Execute command in terminal:
 
@@ -59,7 +100,7 @@ chmod +x docker-run.sh
 
 Ps: The files will be stored in `$PWD/file-server` in your local disk.
 
-### 2.3 Open in browser, show download/upload UI
+### 3.3 Open in browser, show download/upload UI
 ```
 e.g http://localhost:3000
 ```
