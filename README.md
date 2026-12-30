@@ -4,6 +4,7 @@ Node.JS simple server to upload and download files on your local network.
 Features:
 - Upload multiple files or a whole folder at once (button or drag and drop), with per-file and overall progress
 - Folder structure is kept on the server; file names with spaces, unicode and special characters are preserved
+- Use the Delete button next to a file to permanently remove it after confirmation
 - Responsive UI that works on phones, with light and dark themes
 - Files are stored in the `download` folder; on startup the server prints its LAN address so other devices can connect
 

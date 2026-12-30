@@ -27,8 +27,9 @@ function requestHandler(req, res) {
     sendIndexHtml(res);
   } else if (req.method === 'GET' && url === '/list') {
     sendFileList(res);
-  } else if (req.method === 'GET' && (match = url.match(/^\/download\/([^\/]+)$/))) {
-    sendFile(match[1], res);
+  } else if ((req.method === 'GET' || req.method === 'DELETE') && (match = url.match(/^\/download\/([^\/]+)$/))) {
+    if (req.method === 'DELETE') deleteFile(match[1], res);
+    else sendFile(match[1], res);
   } else if ((req.method === 'POST' || req.method === 'PUT') && (match = url.match(/^\/upload\/([^\/]+)$/))) {
     saveFile(match[1], req, res);
   } else {
@@ -51,7 +52,7 @@ function resolveSafePath(encoded) {
     return null;
   }
   const abs = path.resolve(DIR, rel);
-  if (!abs.startsWith(DIR + path.sep) || abs.endsWith(TEMP_SUFFIX)) return null;
+  if (rel.includes('\0') || !abs.startsWith(DIR + path.sep) || abs.endsWith(TEMP_SUFFIX)) return null;
   return abs;
 }
 
@@ -69,7 +70,13 @@ async function listFiles(dir) {
     if (entry.isDirectory()) {
       out.push(...await listFiles(abs));
     } else if (entry.isFile() && !entry.name.endsWith(TEMP_SUFFIX)) {
-      const stat = await fs.promises.stat(abs);
+      let stat;
+      try {
+        stat = await fs.promises.stat(abs);
+      } catch (err) {
+        if (err.code === 'ENOENT') continue;
+        throw err;
+      }
       out.push({
         path: path.relative(DIR, abs).split(path.sep).join('/'),
         size: stat.size,
@@ -105,6 +112,28 @@ function sendFile(encoded, res) {
       if (err) console.error('Download failed:', file, err.message);
     });
   });
+}
+
+async function deleteFile(encoded, res) {
+  const file = resolveSafePath(encoded);
+  if (!file) return send(res, 400, 'Invalid file name');
+  try {
+    const root = await fs.promises.realpath(DIR);
+    const parent = await fs.promises.realpath(path.dirname(file));
+    if (parent !== root && !parent.startsWith(root + path.sep)) {
+      return send(res, 400, 'Invalid file name');
+    }
+    const target = path.join(parent, path.basename(file));
+    const stat = await fs.promises.lstat(target);
+    if (!stat.isFile()) return send(res, 404, 'File not found');
+    await fs.promises.unlink(target);
+    res.writeHead(204);
+    res.end();
+  } catch (err) {
+    if (err.code === 'ENOENT' || err.code === 'ENOTDIR') return send(res, 404, 'File not found');
+    console.error('Delete failed:', file, err.message);
+    send(res, 500, 'Could not delete file');
+  }
 }
 
 // Streams the body to a temp file next to the target, then renames it,

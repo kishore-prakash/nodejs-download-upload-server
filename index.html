@@ -99,14 +99,18 @@
   .queue .bar { margin-top: 6px; }
   .status-error { color: var(--error-ink); }
 
-  .files li { border-top: 1px solid var(--border); }
+  .files li { display: flex; align-items: center; gap: 12px; border-top: 1px solid var(--border); }
   .files li:first-child { border-top: 0; }
   .files a {
+    flex: 1; min-width: 0;
     display: flex; align-items: center; gap: 12px;
-    padding: 12px 8px; margin: 0 -8px; border-radius: 10px;
+    padding: 12px 8px; margin-left: -8px; border-radius: 10px;
     color: inherit; text-decoration: none;
   }
   .files a:hover { background: var(--accent-soft); }
+  .delete-btn { padding: 0 12px; color: var(--error-ink); }
+  .delete-btn:hover:not(:disabled) { border-color: var(--error-ink); }
+  .delete-btn:disabled { opacity: .6; cursor: wait; }
   .file-icon {
     flex: none; width: 40px; height: 40px; border-radius: 10px;
     display: grid; place-items: center;
@@ -114,7 +118,7 @@
     font-size: 11px; font-weight: 700; text-transform: uppercase;
   }
   .dl { flex: none; width: 20px; height: 20px; color: var(--muted); }
-  .empty { color: var(--muted); text-align: center; padding: 24px 0; margin: 0; }
+  .empty { flex: 1; color: var(--muted); text-align: center; padding: 24px 0; margin: 0; }
   .hidden { display: none; }
 
   #toast {
@@ -291,15 +295,19 @@
     $('queue-count').textContent = done + ' / ' + queue.length + ' files';
   }
 
+  let fileListRequest = 0;
   async function loadFiles() {
+    const request = ++fileListRequest;
     let files;
     try {
       const res = await fetch('/list');
       if (!res.ok) throw new Error(await res.text());
       files = await res.json();
     } catch (err) {
-      return toast('Could not load files');
+      if (request === fileListRequest) toast('Could not load files');
+      return;
     }
+    if (request !== fileListRequest) return;
     const list = $('files');
     list.textContent = '';
     $('file-count').textContent = files.length ? files.length + (files.length === 1 ? ' file' : ' files') : '';
@@ -318,7 +326,7 @@
           '<div class="grow"><div class="name"><span class="dir"></span><span class="base"></span></div>' +
           '<div class="meta"><span class="size"></span><span class="meta-date"></span></div></div>' +
           '<svg class="dl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12m0 0l-4-4m4 4l4-4"/><path d="M4 18v1a1 1 0 001 1h14a1 1 0 001-1v-1"/></svg>' +
-        '</a>';
+        '</a><button type="button" class="btn delete-btn">Delete</button>';
       const a = li.firstChild;
       a.href = '/download/' + encodeURIComponent(f.path);
       a.setAttribute('aria-label', 'Download ' + f.path);
@@ -327,7 +335,25 @@
       a.querySelector('.base').textContent = base;
       a.querySelector('.size').textContent = formatSize(f.size);
       a.querySelector('.meta-date').textContent = ' · ' + new Date(f.mtime).toLocaleString();
+      const button = li.querySelector('.delete-btn');
+      button.setAttribute('aria-label', 'Delete ' + f.path);
+      button.addEventListener('click', () => deleteFile(f.path, button));
       list.appendChild(li);
+    }
+  }
+
+  async function deleteFile(path, button) {
+    if (!window.confirm('Permanently delete “' + path + '”?')) return;
+    button.disabled = true;
+    try {
+      const res = await fetch('/download/' + encodeURIComponent(path), { method: 'DELETE' });
+      if (!res.ok) throw new Error(await res.text());
+      toast('File deleted');
+      await loadFiles();
+    } catch (err) {
+      toast('Could not delete file');
+    } finally {
+      button.disabled = false;
     }
   }
 
